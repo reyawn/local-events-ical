@@ -1,6 +1,6 @@
 # Calendar feed
 
-A known address returns an iCal feed of that year's pickups. `Accept-Language` switches the calendar name and event summaries between Dutch and English. Dates stay on the Afvalwijzer collection days.
+A known address returns an iCal feed of that year's pickups and the next year's pickups when Afvalwijzer has published them. `Accept-Language` switches the calendar name and event summaries between Dutch and English. Dates stay on the Afvalwijzer collection days.
 
 ## Sub-features
 
@@ -26,7 +26,7 @@ Preconditions:
 
 - **Dutch feed.** Run `node .cursor/skills/verify-local-events-ical/helpers/check-feed.mjs --base http://127.0.0.1:$WORKER_PORT --out $RUN`. Exit 0. `$RUN/nl.body` is `text/calendar`, `NAME:Dijk en Waard afvalkalender`, and the summaries are `Restafval`, `Groente, Fruit en Tuinafval`, and `Plastic, Metalen en Drankkartons`.
 - **English feed.** The same command writes `$RUN/en.body`. `NAME:Dijk en Waard Garbage Calendar`. Summaries are `Garbage`, `Compostable waste`, and `Plastic, Metal and Drink cartons`.
-- **Dates.** `result.txt` reports `ok 64 events nl+en from /1701DA/25`. Each body, with `DTSTAMP` normalized, matches `test/fixtures/afvalwijzer-1701DA-25.nl.ics` or `test/fixtures/afvalwijzer-1701DA-25.en.ics`, including the UIDs. Those files include 13 January, 20 January, 22 January, and 29 December.
+- **Dates.** `result.txt` reports `ok 129 events nl+en from /1701DA/25`. Each body, with `DTSTAMP` normalized, matches `test/fixtures/afvalwijzer-1701DA-25.nl.ics` or `test/fixtures/afvalwijzer-1701DA-25.en.ics`, including the UIDs. Those files include 13 January, 20 January, 22 January, and 29 December of the current year, and 5 January of the next year.
 - **Cache.** After a cold Worker, run:
 
   ```sh

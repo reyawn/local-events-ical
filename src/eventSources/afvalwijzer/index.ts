@@ -115,14 +115,26 @@ export const pickupEventFromParagraph = (
   return { type, date };
 };
 
+const pickupEventsForYear = async (
+  html: string,
+  year: string,
+): Promise<Array<PickupEvent<PickupEventType>>> => {
+  const paragraphs = await collectPickupParagraphs(new Response(html), year);
+  return paragraphs.map((paragraph) =>
+    pickupEventFromParagraph(paragraph, year)
+  );
+};
+
 export const parsePickupEvents = async (
   page: Response,
   year: string,
 ): Promise<Array<PickupEvent<PickupEventType>>> => {
-  const paragraphs = await collectPickupParagraphs(page, year);
-  const pickupEvents = paragraphs.map((paragraph) =>
-    pickupEventFromParagraph(paragraph, year)
-  );
+  const html = await page.text();
+  const nextYear = (Number(year) + 1).toString(10);
+  const pickupEvents = [
+    ...await pickupEventsForYear(html, year),
+    ...await pickupEventsForYear(html, nextYear),
+  ];
 
   if (pickupEvents.length === 0) {
     throw new AddressNotFound();
