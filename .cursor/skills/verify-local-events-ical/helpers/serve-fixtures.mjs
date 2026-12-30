@@ -80,7 +80,9 @@ const server = createServer((request, response) => {
 server.listen(port, "127.0.0.1", () => {
   console.log(`fixtures listening on http://127.0.0.1:${port}`);
   console.log(
-    `nl ${feedPath} -> ${nlHtml.includes(`id="jaar-${year}"`) ? "ready" : "missing year"}`,
+    `nl ${feedPath} -> ${
+      nlHtml.includes(`id="jaar-${year}"`) ? "ready" : "missing year"
+    }${nlHtml.includes(`id="jaar-${year + 1}"`) ? ", next year" : ""}`,
   );
   console.log(
     `missing /${missingPostCode}/${missingHouseNumber} -> /error (${errorHtml.length} bytes)`,

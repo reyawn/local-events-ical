@@ -15,7 +15,11 @@ import errorPageHtml from "./fixtures/afvalwijzer-1703EZ-1.error.html?raw";
 import { network } from "./network.ts";
 
 const year = new Date().getUTCFullYear().toString(10);
-const fixtureHtml = nlFixtureTemplate.replaceAll("YEAR", year);
+const nextYear = (Number(year) + 1).toString(10);
+const fixtureHtml = nlFixtureTemplate.replaceAll("NEXT", nextYear).replaceAll(
+  "YEAR",
+  year,
+);
 
 const normalizeCalendar = (ics: string): string =>
   ics
@@ -23,7 +27,8 @@ const normalizeCalendar = (ics: string): string =>
     .replace(/^DTSTAMP:.*$/gm, "DTSTAMP:NORMALIZED")
     .replace(
       /^DTSTART(;[^:]*)?:(\d{4})/gm,
-      (_match, params = "") => `DTSTART${params}:YEAR`,
+      (_match, params = "", startYear = "") =>
+        `DTSTART${params}:${startYear === nextYear ? "NEXT" : "YEAR"}`,
     )
     .replace(/\s+$/, "") + "\n";
 
@@ -213,6 +218,43 @@ describe("calendar route", () => {
 
     expect(response.status).toBe(200);
     expect(normalizeCalendar(body)).toBe(enCalendar);
+  });
+
+  it("includes next-year pickups when the upstream page has them", async () => {
+    const dutch = await fetchWorker("/1701DA/25", {
+      headers: { "Accept-Language": "nl" },
+    });
+    const english = await fetchWorker("/1701DA/25", {
+      headers: { "Accept-Language": "en" },
+    });
+    const dutchBody = await dutch.text();
+    const englishBody = await english.text();
+
+    expect(dutchBody).toContain(`DTSTART;VALUE=DATE:${year}`);
+    expect(dutchBody).toContain(`DTSTART;VALUE=DATE:${nextYear}`);
+    expect(englishBody).toContain(`DTSTART;VALUE=DATE:${year}`);
+    expect(englishBody).toContain(`DTSTART;VALUE=DATE:${nextYear}`);
+  });
+
+  it("still serves the current year when the next-year section is missing", async () => {
+    network.use(
+      http.get(
+        "https://www.mijnafvalwijzer.nl/nl/:postCode/:houseNumber/",
+        () =>
+          HttpResponse.html(
+            `<div id="jaar-${year}"><p class="gft">vrijdag 16 januari</p></div>`,
+          ),
+      ),
+    );
+
+    const response = await fetchWorker("/1701DA/25", {
+      headers: { "Accept-Language": "nl" },
+    });
+    const body = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(body).toContain(`DTSTART;VALUE=DATE:${year}0116`);
+    expect(body).not.toContain(`DTSTART;VALUE=DATE:${nextYear}`);
   });
 
   it("reuses one uid per pickup across fetches and languages", async () => {

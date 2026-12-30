@@ -33,7 +33,7 @@ npx wrangler dev --local --ip 127.0.0.1 --port "$WORKER_PORT" \
 echo $! >> "$RUN/pids.txt"
 ```
 
-`serve-fixtures.mjs` replaces the `jaar-YEAR` id with the current calendar year. Ready when `fixture.log` contains `fixtures listening on http://127.0.0.1:8791` and `wrangler.log` contains `Ready on http://127.0.0.1:8787`.
+`serve-fixtures.mjs` replaces the `jaar-YEAR` id with the current calendar year and `jaar-NEXT` with the following year. Ready when `fixture.log` contains `fixtures listening on http://127.0.0.1:8791` and `wrangler.log` contains `Ready on http://127.0.0.1:8787`.
 
 A second run needs its own `FIXTURE_PORT`, `WORKER_PORT`, and `--inspector-port`. Do not share a Worker or fixture server between runs.
 
@@ -62,7 +62,7 @@ Feature recipes are under `features/`. Drive the file that matches the change. O
 
 ## Evidence
 
-`check-feed.mjs` writes the response headers and bodies into `--out` (`$RUN` above): `nl.body`, `en.body`, `invalid.body`, `lowercase.body`, `unsupported.body`, `missing.body`, and `result.txt`. A passing run prints `ok 64 events nl+en from /1701DA/25` and exits 0. Keep that directory. The pass means the normalized bodies match the golden `.ics` files, and `/1703EZ/1` is `404` with body `Address not found`.
+`check-feed.mjs` writes the response headers and bodies into `--out` (`$RUN` above): `nl.body`, `en.body`, `invalid.body`, `lowercase.body`, `unsupported.body`, `missing.body`, and `result.txt`. A passing run prints `ok 129 events nl+en from /1701DA/25` and exits 0. Keep that directory. The pass means the normalized bodies match the golden `.ics` files, and `/1703EZ/1` is `404` with body `Address not found`.
 
 ## Cleanup
 
@@ -78,6 +78,6 @@ Do not delete `$RUN`.
 
 - `node .cursor/skills/verify-local-events-ical/helpers/serve-fixtures.mjs` serves the fixtures. `FIXTURE_PORT` defaults to `8791`. `GET /hits` is how many Afvalwijzer address requests it has served, including the `/1703EZ/1` redirect. `/health` and `/error` do not count.
 - `node .cursor/skills/verify-local-events-ical/helpers/check-feed.mjs --base http://127.0.0.1:8787 --out <dir>` asserts the feed and writes evidence.
-- `node .cursor/skills/verify-local-events-ical/helpers/refresh-fixtures.mjs` re-downloads the nl Afvalwijzer page and rewrites `test/fixtures/afvalwijzer-1701DA-25.nl.html`. It also stores the raw `/error` document for `/1703EZ/1` at `test/fixtures/afvalwijzer-1703EZ-1.error.html`. The Worker does not fetch `/en/`. Run it when the municipal calendar changes, then rerun this skill. The schedule page is Stadsbedrijf, Beukenlaan 25. The script keeps the `jaar` pickup paragraphs and writes `jaar-YEAR` so the year id can be substituted. If the normalized calendars differ, replace `test/fixtures/afvalwijzer-1701DA-25.nl.ics` and `test/fixtures/afvalwijzer-1701DA-25.en.ics` with the checker output (`DTSTAMP` normalized, `DTSTART` year written as `YEAR`, UIDs left as emitted). Update the count named in `features/calendar-feed.md` when the pickup count changes.
+- `node .cursor/skills/verify-local-events-ical/helpers/refresh-fixtures.mjs` re-downloads the nl Afvalwijzer page and rewrites `test/fixtures/afvalwijzer-1701DA-25.nl.html`. It also stores the raw `/error` document for `/1703EZ/1` at `test/fixtures/afvalwijzer-1703EZ-1.error.html`. The Worker does not fetch `/en/`. Run it when the municipal calendar changes, then rerun this skill. The schedule page is Stadsbedrijf, Beukenlaan 25. The script keeps the `jaar` pickup paragraphs and writes `jaar-YEAR` and, when the page has it, `jaar-NEXT` so the year ids can be substituted. If the normalized calendars differ, replace `test/fixtures/afvalwijzer-1701DA-25.nl.ics` and `test/fixtures/afvalwijzer-1701DA-25.en.ics` with the checker output (`DTSTAMP` normalized, current-year `DTSTART` written as `YEAR`, next-year `DTSTART` written as `NEXT`, UIDs left as emitted). Update the count named in `features/calendar-feed.md` when the pickup count changes.
 
 `/maintain-verification-skill` is the upkeep loop when routes or fixture shape change.

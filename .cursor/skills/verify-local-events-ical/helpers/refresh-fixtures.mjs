@@ -18,12 +18,7 @@ import {
 const url = `https://www.mijnafvalwijzer.nl/nl/${postCode}/${houseNumber}/`;
 const tagPattern = /<(\/?)(div|p)\b([^>]*)>/gi;
 
-const extractPickups = (html) => {
-  const open = /<div[^>]*id="jaar-(\d{4})"[^>]*>/i.exec(html);
-  if (!open) {
-    throw new Error("page has no jaar block");
-  }
-
+const extractPickups = (html, open) => {
   tagPattern.lastIndex = open.index + open[0].length;
   let depth = 1;
   const pickups = [];
@@ -72,10 +67,37 @@ const extractPickups = (html) => {
   }
 
   if (pickups.length === 0) {
-    throw new Error("jaar block has no pickup paragraphs");
+    throw new Error(`jaar-${open[1]} block has no pickup paragraphs`);
   }
 
-  return { pageYear: open[1], pickups };
+  return pickups;
+};
+
+const extractYearBlocks = (html) => {
+  const opens = [...html.matchAll(/<div[^>]*id="jaar-(\d{4})"[^>]*>/gi)];
+  if (opens.length === 0) {
+    throw new Error("page has no jaar block");
+  }
+
+  return opens.map((open) => ({
+    pageYear: open[1],
+    pickups: extractPickups(html, open),
+  }));
+};
+
+const pickupLines = (yearId, pickups) => {
+  const lines = [`<div id="jaar-${yearId}" class="ophaaldagen">`];
+  for (const pickup of pickups) {
+    lines.push(
+      `<p class="${pickup.type}">`,
+      `<span class="span-line-break">${pickup.dateLine}</span>`,
+      "<br>",
+      `<span class="afvaldescr">${pickup.description}</span>`,
+      "</p>",
+    );
+  }
+  lines.push("</div>");
+  return lines;
 };
 
 const requestHeaders = {
@@ -124,28 +146,25 @@ if (!response.ok) {
   throw new Error(`${url} returned ${response.status}`);
 }
 
-const { pageYear, pickups } = extractPickups(await response.text());
+const yearBlocks = extractYearBlocks(await response.text());
 const capturedOn = new Date().toISOString().slice(0, 10);
+const pageYears = yearBlocks.map(({ pageYear }) => pageYear).join(" and ");
 const lines = [
-  `<!-- Source: ${url} captured ${capturedOn}. Page year ${pageYear}. -->`,
+  `<!-- Source: ${url} captured ${capturedOn}. Page years ${pageYears}. -->`,
   "<!-- Address: Stadsbedrijf, Beukenlaan 25, 1701 DA Heerhugowaard. -->",
-  '<div id="jaar-YEAR" class="ophaaldagen">',
+  ...pickupLines("YEAR", yearBlocks[0].pickups),
 ];
 
-for (const pickup of pickups) {
-  lines.push(
-    `<p class="${pickup.type}">`,
-    `<span class="span-line-break">${pickup.dateLine}</span>`,
-    "<br>",
-    `<span class="afvaldescr">${pickup.description}</span>`,
-    "</p>",
-  );
+if (yearBlocks[1]) {
+  lines.push(...pickupLines("NEXT", yearBlocks[1].pickups));
 }
 
-lines.push("</div>", "");
+lines.push("");
 const file = fixtureFile(nlFixtureName);
 writeFileSync(file, lines.join("\n"));
-console.log(`${file} ${pickups.length} pickups`);
+console.log(
+  `${file} ${yearBlocks.map(({ pageYear, pickups }) => `${pickups.length} pickups ${pageYear}`).join(", ")}`,
+);
 console.log(
   "Re-run the feed check. If the normalized calendars differ, replace test/fixtures/afvalwijzer-1701DA-25.nl.ics and afvalwijzer-1701DA-25.en.ics. Keep the emitted UIDs.",
 );
